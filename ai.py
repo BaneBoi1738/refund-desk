@@ -40,11 +40,12 @@ Message:
 \"\"\"{message}\"\"\""""
 
 REPLY_PROMPT = """Write a short reply from BharatTrip Support to a travel agent about their refund.
-Use ONLY these facts. Do not add any amount, date or promise that is not in the facts.
-Write the WHOLE message in {language}. If Hinglish: Hindi words in Latin script mixed with English, the way
-the agent wrote to us (their message: {agent_message!r}), polite and warm (use "aap", not "tu").
+Use ONLY these facts. Do not add any amount, date, reason or promise that is not in the facts.
+Copy amounts exactly as written in the facts (e.g. "₹26,800").
+{language_rule}
 Channel: {channel} (WhatsApp: max 4 short lines, no subject. Email: greeting, 3-5 lines, sign off "BharatTrip Support").
-Always include the RF number. If a deduction applies, say the amount and the reason in one simple sentence.
+Always include the RF number. If a deduction applies: say the deduction, its reason (from deduction_reason, word for
+word in meaning) and what the agent will receive, in one or two simple sentences.
 
 Facts:
 {facts}
@@ -129,7 +130,7 @@ def _money(n):
 def draft_reply_template(f):
     lines = [f"Hi {f['agent']}, update on your refund {f['rf']} ({f['route']}):", f["status_line"]]
     if f.get("deduction"):
-        lines.append(f"A cancellation fee of {_money(f['deduction'])} applies on international routes, "
+        lines.append(f"A cancellation fee of {_money(f['deduction'])} applies on international routes (the larger of ₹1,500 or 8%), "
                      f"so you will receive {_money(f['agent_gets'])} of the {_money(f['refund_amount'])} refund.")
     if f.get("next_step"):
         lines.append(f["next_step"])
@@ -151,12 +152,23 @@ def draft_reply(facts, language, channel, api_key=None, agent_message=""):
     client = _client(api_key)
     if client is None:
         return draft_reply_template(facts), "template (no API key)", None
-    prompt = REPLY_PROMPT.format(facts=json.dumps(facts, indent=2, default=str), language=language, channel=channel,
-                                 agent_message=agent_message or "n/a")
+    # the model sees amounts already formatted and the real reason for any deduction, so it has nothing to guess
+    llm_facts = {k: (_money(v) if k in ("refund_amount", "deduction", "agent_gets") and isinstance(v, (int, float)) else v)
+                 for k, v in facts.items() if not (k in ("refund_amount", "deduction", "agent_gets") and not v)}
+    if facts.get("deduction"):
+        llm_facts["deduction_reason"] = ("BharatTrip's cancellation fee on international routes, "
+                                         "the larger of ₹1,500 or 8% of the refund")
+    if language == "Hinglish":
+        rule = ("Write the whole message in Hinglish: Hindi words in Latin script mixed with English, the way the agent "
+                f"wrote to us (their message: {agent_message!r}). Polite and warm, use 'aap'.")
+    else:
+        rule = "Write the whole message in plain, polite English. No Hindi words."
+    prompt = REPLY_PROMPT.format(facts=json.dumps(llm_facts, indent=2, ensure_ascii=False), language_rule=rule,
+                                 channel=channel)
     try:
         text, model = _call(client, prompt)
         text = text.strip()
-        if not _numbers_ok(text, facts):
+        if not _numbers_ok(text, {**facts, **llm_facts}):
             return draft_reply_template(facts), f"template (Gemini draft had an amount not in the facts - blocked)", prompt
         return text, f"Gemini ({model})", prompt
     except Exception as e:

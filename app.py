@@ -250,6 +250,10 @@ with tab3:
     if x.Payout_Status == "Refund Done":
         status = f"Your refund was paid on {x.Processed_On:%d %b %Y}."
         nxt = "If you can't see it, reply with your bank details and we'll trace it with the payment reference."
+    elif x.Payout_Status == "Pending Payout" and str(x.Remarks).strip() == "hold - amount mismatch" and x.Deduction_Expected > 0:
+        status = ("Your refund is with our Finance team. It was held because the amount we told you earlier "
+                  "did not include the cancellation fee. Sorry for the confusion.")
+        nxt = f"We expect to pay it within {E.SLA_PAYOUT_DAYS} working days."
     elif x.Payout_Status == "Pending Payout":
         status = f"Your refund is with our Finance team, {reason.get(str(x.Remarks).strip(), 'being processed')}."
         nxt = f"We expect to pay it within {E.SLA_PAYOUT_DAYS} working days."
