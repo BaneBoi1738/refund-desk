@@ -28,7 +28,8 @@ by email or WhatsApp, sometimes in Hinglish. Read the message and return ONLY a 
   "language": "English" | "Hinglish" | "Hindi" | "Other",
   "urgency": "high" | "medium" | "low",  // high if the end customer is chasing or it has waited 2+ weeks
   "summary": string,                     // one plain-English line
-  "missing_info": [string]               // what Support must ask the agent before Finance can act
+  "missing_info": [string]               // what Support must ask the agent, in plain words,
+                                         // e.g. "refund amount", "booking / PNR reference", "cancellation date"
 }}
 
 Rules: do not guess values that are not in the message; use null. The sender field may contain the agency name.
@@ -40,7 +41,8 @@ Message:
 
 REPLY_PROMPT = """Write a short reply from BharatTrip Support to a travel agent about their refund.
 Use ONLY these facts. Do not add any amount, date or promise that is not in the facts.
-Language and tone: {language}. If Hinglish, write natural Hinglish in Latin script.
+Write the WHOLE message in {language}. If Hinglish: Hindi words in Latin script mixed with English, the way
+the agent wrote to us (their message: {agent_message!r}), polite and warm (use "aap", not "tu").
 Channel: {channel} (WhatsApp: max 4 short lines, no subject. Email: greeting, 3-5 lines, sign off "BharatTrip Support").
 Always include the RF number. If a deduction applies, say the amount and the reason in one simple sentence.
 
@@ -145,11 +147,12 @@ def _numbers_ok(draft, facts):
     return all(n in allowed for n in found)
 
 
-def draft_reply(facts, language, channel, api_key=None):
+def draft_reply(facts, language, channel, api_key=None, agent_message=""):
     client = _client(api_key)
     if client is None:
         return draft_reply_template(facts), "template (no API key)", None
-    prompt = REPLY_PROMPT.format(facts=json.dumps(facts, indent=2, default=str), language=language, channel=channel)
+    prompt = REPLY_PROMPT.format(facts=json.dumps(facts, indent=2, default=str), language=language, channel=channel,
+                                 agent_message=agent_message or "n/a")
     try:
         text, model = _call(client, prompt)
         text = text.strip()

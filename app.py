@@ -185,17 +185,27 @@ with tab2:
                           (esc.Raised_On.between(pd.Timestamp(received_) - pd.Timedelta(days=7),
                                                  pd.Timestamp(received_) + pd.Timedelta(days=30)))] if agent else esc.iloc[0:0]
                 if len(rel):
-                    st.warning("This agent already has open escalations around this date. Link them to the new ticket:")
+                    st.warning("This agent already has open escalations around this date. Link them to the ticket:")
                     st.dataframe(rel[["Escalation_ID", "Raised_On", "Ref_Raw", "Complaint", "Days_Open"]], hide_index=True)
-                if rf_q:
+                    # an escalation may already have given this request an RF number that never reached a tracker
+                    same = rel[rel.RF.notna() & ~rel.RF.isin(rec.index) &
+                               (rel.Raised_On.dt.normalize() == pd.Timestamp(received_).normalize())]
+                    if len(same) and not rf_q:
+                        rf_q = same.RF.iloc[0]
+                        new_rf = rf_q
+                        st.info(f"{same.Escalation_ID.iloc[0]} already calls this request **{rf_q}**, but it is in "
+                                "neither tracker. Use that number instead of a new one, so there's still one RF per refund.")
+                if rf_q and data.get("rf_reference"):
                     st.info(f"The agent quotes **{rf_q}**, but it is in **neither tracker**. Log it under that number.")
-                else:
+                elif not rf_q:
                     st.info(f"Not on record. Log as **{new_rf}**.")
                 if amt:
                     st.write(f"Refund {inr(amt)} · deduction {inr(ded)} · **agent gets {inr(amt - ded)}**")
                 elif route and E.is_international(route):
                     st.write("International route: the larger of ₹1,500 or 8% will be deducted. Get the amount first.")
-                miss = data.get("missing_info") or []
+                plain = {"amount_inr": "refund amount", "rf_reference": "booking / PNR reference",
+                         "cancelled_when": "cancellation date", "route": "route", "agent_name": "agency name"}
+                miss = [plain.get(m, m.replace("_", " ")) for m in (data.get("missing_info") or [])]
                 if miss:
                     st.write("Ask the agent for: " + ", ".join(miss))
                 ticket = dict(RF=new_rf, Agent=agent or name, Route=route, Refund_Amount=amt,
@@ -213,7 +223,7 @@ with tab2:
                              refund_amount=amt or 0, deduction=ded, agent_gets=(amt - ded) if amt else 0)
                 lang = data.get("language") or "English"
                 if st.button("Draft acknowledgement to the agent"):
-                    text, used, p2 = ai.draft_reply(facts, lang, channel_, key)
+                    text, used, p2 = ai.draft_reply(facts, lang, channel_, key, msg_)
                     st.text_area(f"Draft ({used})", text, height=150)
                     if p2:
                         with st.expander("Prompt sent to Gemini"):
