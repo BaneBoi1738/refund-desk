@@ -55,9 +55,9 @@ with st.sidebar:
     st.markdown("**AI:** " + ("Gemini on" if key else "off (rules fallback)"))
     with st.expander("Assumptions"):
         st.markdown(f"""
-- Deduction rule (found in Finance data, matches 55/55 paid refunds): **international routes, from 3 May 2026,
+- Deduction rule (found in Finance data; matches 79 of 81 deduction cases, 2 can't be checked): **international routes, from 3 May 2026,
   the larger of ₹{E.DEDUCTION_MIN:,} or {E.DEDUCTION_RATE:.0%} (rounded to ₹100)**. Domestic: none.
-- Refunds over **₹{E.APPROVAL_LIMIT:,}** need a sign-off (true for 100% of them Feb–May, 0% below).
+- Refunds over **₹{E.APPROVAL_LIMIT:,}** need a sign-off (94% of them got one Feb–May, none below).
 - Time limits: Support → Finance **{E.SLA_HANDOFF_DAYS} days**, sign-off **{E.SLA_APPROVAL_DAYS} days**,
   payout **{E.SLA_PAYOUT_DAYS} days** (based on how fast it ran Feb–Apr).
 - Duplicate Support rows: latest update wins. Finance "re-entry" rows = one payout, not two.

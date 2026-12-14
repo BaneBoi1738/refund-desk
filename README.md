@@ -34,8 +34,10 @@ main file `app.py` → Advanced settings → Secrets: `GEMINI_API_KEY = "your_ke
 ## Rules the app uses (inferred from the data; the brief has no policy documents)
 
 - **Deduction:** international routes, from 3 May 2026, the larger of ₹1,500 or 8% (rounded to ₹100).
-  Domestic: none. Reproduces Finance's actual deduction on all 55 paid refunds that had one.
-- **Sign-off:** refunds over ₹20,000 (100% of them were signed off Feb–May, 0% below).
+  Domestic: none. Matches Finance's deduction exactly on 79 of the 81 refunds that carry one (paid and pending);
+  the other 2 (RF-1552, RF-1700) can't be checked because no sheet has their refund amount. 39 of 94 paid
+  international refunds since 3 May had no deduction: to verify with Finance.
+- **Sign-off:** refunds over ₹20,000 (94% of them were signed off Feb–May, none at or below).
 - **Time limits:** Support → Finance 2 days, sign-off 2 days, payout 5 days (how fast it ran Feb–Apr).
 - Duplicate Support rows: latest update wins. Finance "re-entry" rows are one payout, not two.
 
