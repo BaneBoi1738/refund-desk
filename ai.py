@@ -11,7 +11,9 @@ Guardrails:
 """
 import json, os, re
 
-MODELS = [os.environ.get("GEMINI_MODEL", "gemini-flash-latest"), "gemini-3.5-flash", "gemini-2.5-flash"]
+# Tried in order. gemini-3.5-flash-lite is what Google's API recommends for new free keys (Dec 2026).
+MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-flash-lite-latest",
+                      "gemini-3.5-flash", "gemini-flash-latest"] if m]
 
 READ_PROMPT = """You log refund requests for BharatTrip, a B2B travel company. Travel agents send requests
 by email or WhatsApp, sometimes in Hinglish. Read the message and return ONLY a JSON object:
@@ -62,14 +64,14 @@ def _call(client, prompt, json_mode=False):
     from google.genai import types
     cfg = types.GenerateContentConfig(temperature=0.2,
                                       response_mime_type="application/json" if json_mode else "text/plain")
-    last = None
+    errors = []
     for m in dict.fromkeys(MODELS):           # try each model once, in order
         try:
             resp = client.models.generate_content(model=m, contents=prompt, config=cfg)
             return resp.text, m
         except Exception as e:                # model not available on this key / quota: try next
-            last = e
-    raise RuntimeError(f"Gemini call failed: {last}")
+            errors.append(f"{m}: {str(e)[:120]}")
+    raise RuntimeError("all models failed -> " + " | ".join(errors))
 
 
 # ---------------- 1. read a raw request ----------------
