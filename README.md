@@ -19,7 +19,7 @@ No API key, or Gemini is down? Everything still runs on simple rules, so the dem
 
 ## Run it
 
-**Hosted:** <add your Streamlit Cloud link here>
+**Hosted:** https://refund-desk-ak3xwwcbvowyugcredaz4l.streamlit.app/
 
 **Locally:**
 ```bash
